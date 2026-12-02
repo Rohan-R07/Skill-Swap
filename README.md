@@ -118,7 +118,6 @@ A "Skill Rooms" navigation item exists, but dedicated room functionality and bac
 | JavaScript | ES6+ | Application language |
 | Tailwind CSS | 3.4.16 | Utility-first CSS styling |
 | lucide-react | 0.468.0 | Icon library |
-| react-router-dom | 6.28.0 | Client-side routing |
 | Fetch API | Native | HTTP client for backend API calls |
 
 ### Backend
@@ -926,13 +925,16 @@ The frontend uses `VITE_API_BASE_URL` to target the backend in production. Vite 
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| Backend | Local development | Runs on `http://localhost:8080` |
-| Frontend | Local development | Runs on `http://localhost:5173` |
-| Database | Supabase PostgreSQL | Configured via environment variables |
-| Render configuration | Prepared | `render.yaml` describes a Render Docker backend and static frontend deployment |
-| Live deployment | Not verified | No production URLs or deployed services are documented here |
+| Backend | Deployed on Render | `https://skillswap-backend-ngo2.onrender.com` |
+| Frontend | Deployed on Render | `https://skillswap-frontend-nn8l.onrender.com` |
+| Database | Supabase PostgreSQL | Connected via environment variables |
+| Deployment | Render | Backend (Docker Web Service) + Frontend (Static Site) |
 
-The repository contains deployment configuration, but the presence of `render.yaml` does not mean the services have been deployed. Confirm the current deployment state in the hosting provider before relying on production URLs.
+Both services are deployed and verified:
+- Backend health endpoint returns `200 OK` with "SkillSwap Backend is running!"
+- Swagger UI is available at `/v3/api-docs`
+- Frontend builds and serves correctly
+- CORS is configured between frontend and backend domains
 
 ---
 
@@ -955,20 +957,16 @@ The repository contains deployment configuration, but the presence of `render.ya
 - Profile UI: View and edit user information, teaching skills, and learning skills.
 - Profile skills API integration: Teaching and learning skills connected to backend.
 - Dynamic Discover frontend: Real user data from Discovery API with name-based search.
-- Discover loading-state bug fix: `useRef` for request sequence tracking.
-- Discover user cards with search, profile summary, and an offer entry point. The current profile action is a simple alert, not a dedicated profile page.
 - Exchange offers integrated end to end in the frontend: create, list incoming/outgoing, accept, reject, and refresh after changes, with request states and errors surfaced.
 - Persistent one-to-one REST chat for accepted offers, including conversation creation/reuse, paginated message history, participant checks, and four-second polling.
-- Chat and offer endpoints documented in this README.
-- Render deployment configuration in `render.yaml` (deployment itself is not confirmed).
+- Render deployment configuration in `render.yaml` (deployed to Render).
+- Live deployment verified: Backend health endpoint returns `200 OK`, Swagger UI accessible, frontend loads correctly.
 
 ### In Progress / Pending
 
 - Production-grade authentication and authorization (the app does not issue a JWT or establish a secured session).
 - Dedicated Skill Rooms page and APIs (the current sidebar entry routes to Discover).
-- A full individual profile page from Discover.
 - WebSocket-based real-time messaging, read receipts, session scheduling, reviews, and feedback.
-- Verify/deploy the configured services in the hosting provider.
 
 ---
 
@@ -976,11 +974,8 @@ The repository contains deployment configuration, but the presence of `render.ya
 
 The following items are clearly labeled as future work and are **not** part of the current implementation:
 
-- **Skill Rooms:** Dedicated room functionality and backend APIs.
-- **Chat:** WebSocket-based real-time delivery, read receipts, and stronger session/JWT authorization.
-- **Skill Rooms:** Dedicated room functionality and backend APIs.
-- **Production Authentication:** JWT or session-based secured API access.
-- **Production Deployment:** Verify and deploy the configured Render backend and static frontend services.
+- **Skill Rooms:** Dedicated room functionality and backend APIs (sidebar entry routes to Discover).
+- **Production Authentication:** JWT or session-based secured API access (the app does not issue a JWT or establish a secured session).
 - **Additional Discovery Filters:** More sophisticated search and filtering options.
 - **Session Scheduling:** Schedule skill exchange sessions.
 - **Reviews and Feedback:** User rating and review system.
