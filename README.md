@@ -85,19 +85,25 @@ This is a college OOP project focused on clean Java object-oriented design, laye
 
 ### Exchange Offers
 
-Backend API endpoints exist for exchange offers, but full frontend integration is not yet completed:
+The frontend is integrated with the exchange-offer API:
 
-- `POST /api/offers` — Create a PENDING exchange offer.
-- `GET /api/offers/incoming/{userId}` — Retrieve offers received by a user.
-- `GET /api/offers/outgoing/{userId}` — Retrieve offers sent by a user.
-- `PUT /api/offers/{offerId}/accept/{userId}` — Accept a PENDING offer.
-- `PUT /api/offers/{offerId}/reject/{userId}` — Reject a PENDING offer.
+- Send an offer to another discovered user by selecting a skill the current user can teach and a skill they want to learn. Requests use the underlying **Skill IDs**, not `UserSkill` association IDs.
+- View real incoming and outgoing offers, including participants, exchanged skill names, status, and creation date.
+- Accept or reject pending incoming offers. The offer lists refresh after create, accept, or reject actions.
+- Loading, empty, success, and error feedback is shown in the offer workflow.
+- The offer button is disabled for the logged-in user's own profile.
+- The backend validates the users, skills, and offer rules; only the recipient can accept or reject a pending offer.
 
-The frontend Discover page includes a "Send Exchange Offer" button per user card. It is disabled for the logged-in user's own card. Real offer creation and management workflows are pending full frontend integration.
+### Chat / Messages
+
+- A persistent one-to-one conversation is created for an accepted exchange offer. Existing accepted offers are backfilled when a participant requests their conversation list.
+- Participants can view conversations, load paginated message history, and send messages through REST endpoints.
+- The frontend polls the selected conversation every four seconds; delivery is not WebSocket-based real-time messaging.
+- Messages are limited to 2,000 characters. Only the offer participants can access its conversation.
 
 ### Skill Rooms
 
-A "Skill Rooms" navigation item exists in the sidebar, but the dedicated room functionality and backend APIs are **not yet implemented**. It is listed as a planned feature.
+A "Skill Rooms" navigation item exists, but dedicated room functionality and backend APIs are **not implemented**. Selecting it currently routes to Discover.
 
 ---
 
@@ -140,7 +146,7 @@ A "Skill Rooms" navigation item exists in the sidebar, but the dedicated room fu
 |------------|---------|---------|
 | Apache Maven | 3.9.x | Dependency and build management |
 
-**Note:** The `spring-boot-starter-websocket` dependency is declared in `pom.xml`, but no WebSocket controllers or chat endpoints are implemented.
+**Note:** A WebSocket dependency is declared in `pom.xml`, but the current chat implementation uses REST endpoints and frontend polling; no WebSocket chat transport is implemented.
 
 ---
 
@@ -726,6 +732,7 @@ Skill-Swap/
 │   │   │   │   │   └── PasswordConfig.java
 │   │   │   │   ├── controller/
 │   │   │   │   │   ├── AuthController.java
+│   │   │   │   │   ├── ChatController.java
 │   │   │   │   │   ├── DiscoveryController.java
 │   │   │   │   │   ├── ExchangeOfferController.java
 │   │   │   │   │   ├── GlobalExceptionHandler.java
@@ -734,25 +741,35 @@ Skill-Swap/
 │   │   │   │   ├── dto/
 │   │   │   │   │   ├── AddSkillRequest.java
 │   │   │   │   │   ├── AuthResponse.java
+│   │   │   │   │   ├── ConversationResponse.java
 │   │   │   │   │   ├── CreateOfferRequest.java
 │   │   │   │   │   ├── ExchangeOfferResponse.java
 │   │   │   │   │   ├── LoginRequest.java
+│   │   │   │   │   ├── MessagePageResponse.java
+│   │   │   │   │   ├── MessageResponse.java
 │   │   │   │   │   ├── RegisterRequest.java
+│   │   │   │   │   ├── SendMessageRequest.java
 │   │   │   │   │   └── SkillDTO.java
 │   │   │   │   │   └── UserDiscoveryDTO.java
 │   │   │   │   ├── model/
+│   │   │   │   │   ├── Conversation.java
 │   │   │   │   │   ├── ExchangeOffer.java
+│   │   │   │   │   ├── Message.java
 │   │   │   │   │   ├── OfferStatus.java
 │   │   │   │   │   ├── Skill.java
 │   │   │   │   │   ├── SkillType.java
 │   │   │   │   │   ├── User.java
 │   │   │   │   │   └── UserSkill.java
 │   │   │   │   ├── repository/
+│   │   │   │   │   ├── ConversationRepository.java
+│   │   │   │   │   ├── ExchangeOfferRepository.java
+│   │   │   │   │   ├── MessageRepository.java
 │   │   │   │   │   ├── SkillRepository.java
 │   │   │   │   │   ├── UserRepository.java
 │   │   │   │   │   └── UserSkillRepository.java
 │   │   │   │   └── service/
 │   │   │   │       ├── AuthService.java
+│   │   │   │       ├── ChatService.java
 │   │   │   │   │   ├── DiscoveryService.java
 │   │   │   │   │   ├── EmailAlreadyExistsException.java
 │   │   │   │   │   ├── ExchangeOfferService.java
@@ -890,15 +907,18 @@ The following environment variables are required for the backend:
 | `DB_USERNAME` | PostgreSQL username | `postgres` |
 | `DB_PASSWORD` | PostgreSQL password | *(use a placeholder)* |
 
-Create a `.env` file in the `backend/` directory (not committed to Git) or set these variables in your deployment environment:
+Set these variables in your local shell or deployment environment. The local project may use its existing environment-loading workflow; Spring Boot reads the database variables directly from the process environment. For deployment, configure the values in the hosting provider's secret/environment settings.
 
 ```
 DB_URL=jdbc:postgresql://localhost:5432/skill-swap
 DB_USERNAME=your_username
 DB_PASSWORD=your_password
+FRONTEND_URL=http://localhost:5173
 ```
 
-**Security:** Do not commit `.env` files or real credentials to Git. Add `.env` to `.gitignore`.
+The frontend uses `VITE_API_BASE_URL` to target the backend in production. Vite development mode falls back to `http://localhost:8080` when that variable is unset. `FRONTEND_URL` sets the allowed frontend origin for CORS; local localhost/127.0.0.1 origins are supported by the current configuration.
+
+**Security:** Do not commit `.env` files or real credentials to Git. Keep secrets in local environment files or the hosting provider's secret manager.
 
 ---
 
@@ -909,10 +929,10 @@ DB_PASSWORD=your_password
 | Backend | Local development | Runs on `http://localhost:8080` |
 | Frontend | Local development | Runs on `http://localhost:5173` |
 | Database | Supabase PostgreSQL | Configured via environment variables |
-| Backend Deployment | Planned | Render deployment planned, not completed |
-| Frontend Deployment | Planned | Vercel deployment planned, not completed |
+| Render configuration | Prepared | `render.yaml` describes a Render Docker backend and static frontend deployment |
+| Live deployment | Not verified | No production URLs or deployed services are documented here |
 
-No production URLs are available. Deployments are planned but not yet executed.
+The repository contains deployment configuration, but the presence of `render.yaml` does not mean the services have been deployed. Confirm the current deployment state in the hosting provider before relying on production URLs.
 
 ---
 
@@ -936,19 +956,19 @@ No production URLs are available. Deployments are planned but not yet executed.
 - Profile skills API integration: Teaching and learning skills connected to backend.
 - Dynamic Discover frontend: Real user data from Discovery API with name-based search.
 - Discover loading-state bug fix: `useRef` for request sequence tracking.
-- Disable Send Exchange Offer button for the logged-in user's own card.
+- Discover user cards with search, profile summary, and an offer entry point. The current profile action is a simple alert, not a dedicated profile page.
+- Exchange offers integrated end to end in the frontend: create, list incoming/outgoing, accept, reject, and refresh after changes, with request states and errors surfaced.
+- Persistent one-to-one REST chat for accepted offers, including conversation creation/reuse, paginated message history, participant checks, and four-second polling.
+- Chat and offer endpoints documented in this README.
+- Render deployment configuration in `render.yaml` (deployment itself is not confirmed).
 
 ### In Progress / Pending
 
-- Runtime testing of all deployed flows.
-- Proper individual user profile view from Discover (currently shows an alert).
-- Fully integrated exchange offer workflow on the frontend.
-- Dedicated Skill Rooms page and backend APIs.
-- Persistent one-to-one chat for accepted exchange offers, with paginated REST history and four-second polling.
-- Production deployment (Render backend, Vercel frontend).
-- Production authentication and authorization (JWT/session).
-- Additional discovery filters.
-- Session scheduling, reviews, and feedback.
+- Production-grade authentication and authorization (the app does not issue a JWT or establish a secured session).
+- Dedicated Skill Rooms page and APIs (the current sidebar entry routes to Discover).
+- A full individual profile page from Discover.
+- WebSocket-based real-time messaging, read receipts, session scheduling, reviews, and feedback.
+- Verify/deploy the configured services in the hosting provider.
 
 ---
 
@@ -957,10 +977,10 @@ No production URLs are available. Deployments are planned but not yet executed.
 The following items are clearly labeled as future work and are **not** part of the current implementation:
 
 - **Skill Rooms:** Dedicated room functionality and backend APIs.
-- **Chat:** Real-time delivery, read receipts, and stronger session/JWT authorization.
-- **Complete Exchange Offer Workflow:** Full frontend integration for creating, accepting, and rejecting offers.
+- **Chat:** WebSocket-based real-time delivery, read receipts, and stronger session/JWT authorization.
+- **Skill Rooms:** Dedicated room functionality and backend APIs.
 - **Production Authentication:** JWT or session-based secured API access.
-- **Production Deployment:** Render backend and Vercel frontend deployment.
+- **Production Deployment:** Verify and deploy the configured Render backend and static frontend services.
 - **Additional Discovery Filters:** More sophisticated search and filtering options.
 - **Session Scheduling:** Schedule skill exchange sessions.
 - **Reviews and Feedback:** User rating and review system.
